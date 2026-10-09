@@ -363,6 +363,24 @@ If you use IntelliHybrid in your research or production systems, please cite:
 }
 ```
 
+**Related peer-reviewed paper** — the formal treatment of the approach behind IntelliHybrid:
+
+```bibtex
+@inproceedings{kadam_imh_2026,
+  author    = {Kadam, Shailesh and Kollu, Bhaskar Reddy and Patel, Nixal Kumar and Mittana, Ramprasad Reddy and Balakumar, Gayathri and Sharma, Anshul},
+  title     = {Intelligent Middleware Hub for Adaptive Integration in Multi-cloud, Hybrid IT and On-Premise-to-Cloud Environments},
+  booktitle = {Data Processing and Networking. ICDPN 2025},
+  series    = {Lecture Notes in Networks and Systems},
+  volume    = {1934},
+  year      = {2026},
+  publisher = {Springer, Cham},
+  doi       = {10.1007/978-3-032-23297-7_46},
+  url       = {https://doi.org/10.1007/978-3-032-23297-7_46}
+}
+```
+
+[Kadam et al. (2026), Springer](https://doi.org/10.1007/978-3-032-23297-7_46)
+
 ---
 
 ## 📝 License
