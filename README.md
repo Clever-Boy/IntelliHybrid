@@ -6,7 +6,7 @@
 [![AWS](https://img.shields.io/badge/AWS-DynamoDB%20%7C%20VPC%20%7C%20IAM-orange)](https://aws.amazon.com)
 [![AI Powered](https://img.shields.io/badge/AI-Claude%20Powered-blueviolet)](https://anthropic.com)
 [![GitHub Stars](https://img.shields.io/github/stars/Clever-Boy/IntelliHybrid?style=social)](https://github.com/Clever-Boy/IntelliHybrid/stargazers)
-[![Downloads](https://img.shields.io/github/downloads/Clever-Boy/IntelliHybrid/total)](https://github.com/Clever-Boy/IntelliHybrid/releases)
+[![Total Downloads](https://static.pepy.tech/badge/intellihybrid)](https://pepy.tech/project/intellihybrid)
 
 > **IntelliHybrid** is a production-ready, AI-powered framework that enables secure, seamless bidirectional communication between on-premise infrastructure and AWS cloud — with natural language querying, auto-generated schema documentation, and zero code changes after setup.
 
