@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "intellihybrid"
-version = "1.1.1"
+version = "1.1.2"
 description = "Intelligent On-Premise to AWS Cloud Connector — secure bidirectional sync between on-prem databases and DynamoDB"
 readme = "README.md"
 license = {text = "MIT"}
@@ -38,6 +38,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+ai = ["fastapi>=0.100", "uvicorn>=0.23", "pydantic>=2.0"]
 mysql = ["PyMySQL>=1.1.0"]
 postgres = ["psycopg2-binary>=2.9.0"]
 oracle = ["oracledb>=2.0.0"]
