@@ -265,3 +265,57 @@ class TestSerialization:
         row1 = {"id": 1, "name": "Alice"}
         row2 = {"id": 1, "name": "Bob"}
         assert _row_fingerprint(row1) != _row_fingerprint(row2)
+
+
+# ------------------------------------------------------------------ #
+#  SQL Identifier Quoting Tests (issue #11)
+# ------------------------------------------------------------------ #
+
+class TestIdentifierQuoting:
+    @pytest.mark.parametrize(
+        "db_type,crafted,escaped",
+        [
+            ("mysql", "id`; DROP TABLE users; --", "`id``; DROP TABLE users; --`"),
+            ("postgres", 'id"; DROP TABLE users; --', '"id""; DROP TABLE users; --"'),
+            ("mssql", "id]; DROP TABLE users; --", "[id]]; DROP TABLE users; --]"),
+            ("oracle", 'id"; DROP TABLE users; --', '"ID""; DROP TABLE USERS; --"'),
+        ],
+    )
+    def test_crafted_key_cannot_break_out_of_identifier(
+        self, db_type, crafted, escaped
+    ):
+        from intellihybrid.bridge.sync import SyncEngine
+
+        engine = object.__new__(SyncEngine)
+        engine.db = MagicMock()
+        engine.db.execute_write.return_value = 1
+
+        engine._upsert_to_onprem("users", {crafted: "1", "name": "Alice"}, db_type)
+
+        sql = engine.db.execute_write.call_args[0][0]
+        assert escaped in sql
+        # The crafted text only appears inside the escaped identifier.
+        assert sql.count("DROP TABLE") == sql.count(escaped)
+
+    def test_table_name_is_quoted(self):
+        from intellihybrid.bridge.sync import _quote_identifier
+
+        assert _quote_identifier("users`; DROP TABLE x; --", "mysql") == (
+            "`users``; DROP TABLE x; --`"
+        )
+
+    @pytest.mark.parametrize("bad", ["", "a\x00b", None, 42])
+    def test_invalid_identifier_rejected(self, bad):
+        from intellihybrid.bridge.sync import _quote_identifier
+
+        with pytest.raises(ValueError, match="Invalid SQL identifier"):
+            _quote_identifier(bad, "postgres")
+
+    def test_empty_item_rejected(self):
+        from intellihybrid.bridge.sync import SyncEngine
+
+        engine = object.__new__(SyncEngine)
+        engine.db = MagicMock()
+        with pytest.raises(ValueError, match="no attributes"):
+            engine._upsert_to_onprem("users", {}, "mysql")
+        engine.db.execute_write.assert_not_called()

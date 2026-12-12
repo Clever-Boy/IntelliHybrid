@@ -32,6 +32,27 @@ def _serialize_for_dynamo(obj: Any) -> Any:
     return obj
 
 
+def _quote_identifier(identifier: Any, db_type: str) -> str:
+    """Quote a SQL identifier, escaping the dialect's quote character.
+
+    DynamoDB attribute names are free-form, so a crafted key could otherwise
+    break out of the identifier in generated SQL (issue #11). Identifiers
+    cannot be bound as query parameters, so they must be quoted here.
+    """
+    if not isinstance(identifier, str) or not identifier or "\x00" in identifier:
+        raise ValueError(f"Invalid SQL identifier: {identifier!r}")
+    if db_type == "mysql":
+        return "`" + identifier.replace("`", "``") + "`"
+    if db_type == "mssql":
+        return "[" + identifier.replace("]", "]]") + "]"
+    if db_type == "postgres":
+        return '"' + identifier.replace('"', '""') + '"'
+    # Oracle: identifiers were previously emitted unquoted, which folds them
+    # to upper case. Upper-casing before quoting preserves that behaviour
+    # while still escaping any embedded double quote.
+    return '"' + identifier.upper().replace('"', '""') + '"'
+
+
 def _row_fingerprint(row: Dict) -> str:
     """SHA-256 fingerprint of a row — used for change detection."""
     serialized = json.dumps(row, sort_keys=True, default=str)
@@ -114,7 +135,10 @@ class SyncEngine:
             # Heuristic: use the DynamoDB table name as SQL table name
             sql_table = table_cfg.name.replace("-", "_")
             try:
-                rows = self.db.execute_query(f"SELECT * FROM {sql_table}")
+                quoted_table = _quote_identifier(
+                    sql_table, self.config.onprem.database.type
+                )
+                rows = self.db.execute_query(f"SELECT * FROM {quoted_table}")
                 if not rows:
                     logger.debug(f"No rows in '{sql_table}' — skipping push.")
                     continue
@@ -173,35 +197,44 @@ class SyncEngine:
     def _upsert_to_onprem(self, table: str, item: Dict, db_type: str) -> int:
         """Generate and execute an upsert SQL statement."""
         cols = list(item.keys())
+        if not cols:
+            raise ValueError("Cannot upsert an item with no attributes")
         vals = [str(item[c]) for c in cols]
+        quoted_table = _quote_identifier(table, db_type)
+        quoted = {c: _quote_identifier(c, db_type) for c in cols}
+        col_names = ", ".join(quoted[c] for c in cols)
 
         if db_type == "mysql":
             placeholders = ", ".join(["%s"] * len(cols))
-            col_names = ", ".join(f"`{c}`" for c in cols)
-            updates = ", ".join(f"`{c}`=VALUES(`{c}`)" for c in cols)
-            sql = f"INSERT INTO `{table}` ({col_names}) VALUES ({placeholders}) ON DUPLICATE KEY UPDATE {updates}"
+            updates = ", ".join(
+                f"{quoted[c]}=VALUES({quoted[c]})" for c in cols
+            )
+            sql = f"INSERT INTO {quoted_table} ({col_names}) VALUES ({placeholders}) ON DUPLICATE KEY UPDATE {updates}"
         elif db_type == "postgres":
             placeholders = ", ".join(["%s"] * len(cols))
-            col_names = ", ".join(f'"{c}"' for c in cols)
             pk = cols[0]
-            updates = ", ".join(f'"{c}"=EXCLUDED."{c}"' for c in cols if c != pk)
-            sql = f'INSERT INTO "{table}" ({col_names}) VALUES ({placeholders}) ON CONFLICT ("{pk}") DO UPDATE SET {updates}'
+            updates = ", ".join(
+                f"{quoted[c]}=EXCLUDED.{quoted[c]}" for c in cols if c != pk
+            )
+            sql = f"INSERT INTO {quoted_table} ({col_names}) VALUES ({placeholders}) ON CONFLICT ({quoted[pk]}) DO UPDATE SET {updates}"
         elif db_type == "mssql":
-            col_names = ", ".join(f"[{c}]" for c in cols)
             placeholders = ", ".join(["?"] * len(cols))
-            sql = f"IF NOT EXISTS (SELECT 1 FROM [{table}] WHERE [{cols[0]}]=?) INSERT INTO [{table}] ({col_names}) VALUES ({placeholders})"
+            sql = f"IF NOT EXISTS (SELECT 1 FROM {quoted_table} WHERE {quoted[cols[0]]}=?) INSERT INTO {quoted_table} ({col_names}) VALUES ({placeholders})"
             vals = [vals[0]] + vals  # add pk val twice for EXISTS check
         else:
             # Oracle MERGE
             pk = cols[0]
-            updates = ", ".join(f"t.{c}=s.{c}" for c in cols if c != pk)
-            col_names = ", ".join(cols)
-            s_cols = ", ".join(f":{i+1} {c}" for i, c in enumerate(cols))
+            updates = ", ".join(
+                f"t.{quoted[c]}=s.{quoted[c]}" for c in cols if c != pk
+            )
+            s_cols = ", ".join(
+                f":{i + 1} {quoted[c]}" for i, c in enumerate(cols)
+            )
             sql = (
-                f"MERGE INTO {table} t USING (SELECT {s_cols} FROM DUAL) s "
-                f"ON (t.{pk}=s.{pk}) "
+                f"MERGE INTO {quoted_table} t USING (SELECT {s_cols} FROM DUAL) s "
+                f"ON (t.{quoted[pk]}=s.{quoted[pk]}) "
                 f"WHEN MATCHED THEN UPDATE SET {updates} "
-                f"WHEN NOT MATCHED THEN INSERT ({col_names}) VALUES ({', '.join('s.'+c for c in cols)})"
+                f"WHEN NOT MATCHED THEN INSERT ({col_names}) VALUES ({', '.join('s.' + quoted[c] for c in cols)})"
             )
 
         return self.db.execute_write(sql, tuple(vals))
