@@ -6,7 +6,7 @@ attributes, and data patterns using Claude AI.
 
 import json
 import logging
-from typing import Dict, List, Optional, Any
+from typing import Dict, List, Optional
 
 from intellihybrid.aws.dynamodb import DynamoDBManager
 from intellihybrid.core.config_loader import HybridConfig
@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 class SchemaIntelligence:
     """
     Uses Claude AI to understand and describe DynamoDB table schemas.
-    
+
     Capabilities:
     - Auto-generate descriptions for every attribute/column
     - Infer business purpose from table and key names
@@ -35,7 +35,7 @@ class SchemaIntelligence:
     async def describe_table(self, table_name: str, sample_items: Optional[List[Dict]] = None) -> Dict:
         """
         Generate a full AI-powered description of a DynamoDB table.
-        
+
         Returns a dict with:
         - table_description: what this table likely stores
         - attribute_descriptions: {attr_name: description} for every field
@@ -158,7 +158,7 @@ class SchemaIntelligence:
 
         sample_json = json.dumps(sample_items[:5], default=str, indent=2) if sample_items else "No sample data available"
 
-        return f"""You are a data architect analyzing a DynamoDB table. 
+        return f"""You are a data architect analyzing a DynamoDB table.
 Based on the table name, key schema, and sample data, generate intelligent descriptions.
 
 TABLE NAME: {table_name}

@@ -6,7 +6,6 @@ Usage: intellihybrid <command> [options]
 import argparse
 import json
 import logging
-import sys
 
 from intellihybrid.core.config_loader import ConfigLoader
 from intellihybrid.aws.dynamodb import DynamoDBManager
@@ -70,7 +69,6 @@ def cmd_sync(args):
     """intellihybrid sync — start the sync engine."""
     config = ConfigLoader(args.config).load()
     setup_logging(config.log_level)
-    logger = logging.getLogger("intellihybrid.sync")
 
     engine = SyncEngine(config)
     engine.initialize()

@@ -7,9 +7,8 @@ DynamoDB operations and executes them — no PartiQL or SDK knowledge needed.
 import json
 import logging
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional
+from typing import Dict, List, Optional
 
-from boto3.dynamodb.conditions import Key, Attr
 
 from intellihybrid.aws.dynamodb import DynamoDBManager
 from intellihybrid.core.config_loader import HybridConfig
@@ -101,7 +100,7 @@ class NaturalLanguageQueryEngine:
     async def explain_table(self, table_name: str) -> str:
         """Ask the AI to explain what a table does in plain English."""
         schema = await self._get_schema_context(table_name)
-        prompt = f"""You are a helpful data assistant. In 2-3 sentences, explain to a non-technical user 
+        prompt = f"""You are a helpful data assistant. In 2-3 sentences, explain to a non-technical user
 what the following DynamoDB table stores and what it's used for.
 
 Table context:
@@ -113,7 +112,7 @@ Respond in plain English only, no technical jargon."""
     async def suggest_queries(self, table_name: str) -> List[str]:
         """Return a list of example natural language queries for a table."""
         schema = await self._get_schema_context(table_name)
-        prompt = f"""Given this DynamoDB table schema, generate 8 useful example questions 
+        prompt = f"""Given this DynamoDB table schema, generate 8 useful example questions
 a business user might ask about this data. Write them as natural language questions.
 
 Table schema:
@@ -139,7 +138,7 @@ Example: ["Show me all users", "Find order O-001", ...]"""
             last = self._history[-3:]  # last 3 queries for context
             history_context = f"\nRecent query history:\n{json.dumps(last, indent=2)}"
 
-        prompt = f"""You are a DynamoDB query translator. Convert natural language questions 
+        prompt = f"""You are a DynamoDB query translator. Convert natural language questions
 into DynamoDB operations.
 
 AVAILABLE TABLES AND SCHEMAS:
@@ -249,7 +248,6 @@ Rules:
         scan_kwargs = {}
 
         if "FilterExpression" in params:
-            from boto3.dynamodb.conditions import Attr
             # Parse simple expressions like "category = :cat"
             fe_str = params["FilterExpression"]
             ea_vals = params.get("ExpressionAttributeValues", {})

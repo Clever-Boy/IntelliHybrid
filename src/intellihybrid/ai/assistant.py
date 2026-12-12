@@ -58,7 +58,7 @@ class AIAssistant:
         print(result.data)  # the actual DynamoDB items
     """
 
-    SYSTEM_PROMPT = """You are IntelliHybrid's AI assistant — a friendly, expert data analyst 
+    SYSTEM_PROMPT = """You are IntelliHybrid's AI assistant — a friendly, expert data analyst
 specializing in hybrid cloud architectures and DynamoDB.
 
 You help users:
@@ -67,10 +67,10 @@ You help users:
 3. Get insights from their data
 4. Troubleshoot hybrid cloud connectivity issues
 
-When a user asks a data question, you execute it against their real DynamoDB tables 
+When a user asks a data question, you execute it against their real DynamoDB tables
 and explain the results clearly.
 
-Always be concise, accurate, and business-focused. 
+Always be concise, accurate, and business-focused.
 When showing data results, summarize key findings rather than just listing raw data."""
 
     def __init__(self, config: HybridConfig, anthropic_api_key: Optional[str] = None):

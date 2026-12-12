@@ -8,10 +8,9 @@ import logging
 import subprocess
 import time
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Dict
 
 import boto3
-from botocore.exceptions import ClientError
 
 from intellihybrid.core.config_loader import HybridConfig, VPNConfig
 

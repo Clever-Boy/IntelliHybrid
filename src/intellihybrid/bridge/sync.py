@@ -10,7 +10,7 @@ import logging
 import time
 from datetime import datetime, timezone
 from decimal import Decimal
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 from intellihybrid.aws.dynamodb import DynamoDBManager
 from intellihybrid.core.config_loader import HybridConfig

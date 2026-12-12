@@ -19,13 +19,13 @@ import logging
 from typing import Optional
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException, BackgroundTasks
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from intellihybrid.core.config_loader import ConfigLoader
-from intellihybrid.ai.assistant import AIAssistant, ChatSession
+from intellihybrid.ai.assistant import AIAssistant
 
 logger = logging.getLogger(__name__)
 
@@ -108,7 +108,7 @@ async def health():
 async def chat(request: ChatRequest):
     """
     Send a natural language message and get an AI-powered response.
-    
+
     Examples:
     - "Show me all orders from customer C-001"
     - "What does the userId column mean?"
