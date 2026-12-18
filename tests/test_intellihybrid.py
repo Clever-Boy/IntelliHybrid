@@ -319,3 +319,37 @@ class TestIdentifierQuoting:
         with pytest.raises(ValueError, match="no attributes"):
             engine._upsert_to_onprem("users", {}, "mysql")
         engine.db.execute_write.assert_not_called()
+
+
+class TestDisconnectWithoutConnect:
+    """Issue #9: disconnect() must not raise if connect() never ran/failed."""
+
+    @pytest.mark.parametrize(
+        "connector_name",
+        ["MySQLConnector", "PostgreSQLConnector", "OracleConnector", "SQLServerConnector"],
+    )
+    def test_disconnect_before_connect_is_noop(self, connector_name):
+        from intellihybrid.core.config_loader import DatabaseConfig
+        from intellihybrid.onprem import database
+
+        config = DatabaseConfig(
+            type="mysql", host="localhost", port=3306, name="db",
+            username="u", password="p",
+        )
+        connector = getattr(database, connector_name)(config)
+        connector.disconnect()  # must not raise AttributeError
+        connector.disconnect()  # idempotent
+
+    def test_disconnect_clears_connection(self):
+        from intellihybrid.core.config_loader import DatabaseConfig
+        from intellihybrid.onprem.database import MySQLConnector
+
+        config = DatabaseConfig(
+            type="mysql", host="localhost", port=3306, name="db",
+            username="u", password="p",
+        )
+        connector = MySQLConnector(config)
+        connector._connection = MagicMock()
+        connector.disconnect()
+        assert connector._connection is None
+        connector.disconnect()  # second call is a no-op

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "intellihybrid"
-version = "1.1.3"
+version = "1.1.4"
 description = "Intelligent On-Premise to AWS Cloud Connector — secure bidirectional sync between on-prem databases and DynamoDB"
 readme = "README.md"
 license = {text = "MIT"}

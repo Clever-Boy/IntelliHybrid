@@ -19,6 +19,7 @@ class OnPremDatabase(ABC):
     def __init__(self, config: DatabaseConfig):
         self.config = config
         self._pool = None
+        self._connection = None
 
     @abstractmethod
     def connect(self) -> None:
@@ -80,6 +81,7 @@ class MySQLConnector(OnPremDatabase):
     def disconnect(self):
         if self._connection:
             self._connection.close()
+            self._connection = None
             logger.info("MySQL connection closed.")
 
     def execute_query(self, sql: str, params=None) -> List[Dict]:
@@ -132,6 +134,7 @@ class PostgreSQLConnector(OnPremDatabase):
     def disconnect(self):
         if self._connection:
             self._connection.close()
+            self._connection = None
 
     def execute_query(self, sql: str, params=None) -> List[Dict]:
         import psycopg2.extras
@@ -178,6 +181,7 @@ class OracleConnector(OnPremDatabase):
     def disconnect(self):
         if self._connection:
             self._connection.close()
+            self._connection = None
 
     def execute_query(self, sql: str, params=None) -> List[Dict]:
         with self._connection.cursor() as cursor:
@@ -231,6 +235,7 @@ class SQLServerConnector(OnPremDatabase):
     def disconnect(self):
         if self._connection:
             self._connection.close()
+            self._connection = None
 
     def execute_query(self, sql: str, params=None) -> List[Dict]:
         cursor = self._connection.cursor()
