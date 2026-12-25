@@ -353,3 +353,34 @@ class TestDisconnectWithoutConnect:
         connector.disconnect()
         assert connector._connection is None
         connector.disconnect()  # second call is a no-op
+
+
+class TestMssqlUpsert:
+    """Issue #3: SQL Server upsert must update existing rows, not skip them."""
+
+    def _run(self, item):
+        from intellihybrid.bridge.sync import SyncEngine
+
+        engine = object.__new__(SyncEngine)
+        engine.db = MagicMock()
+        engine.db.execute_write.return_value = 1
+        engine._upsert_to_onprem("users", item, "mssql")
+        return engine.db.execute_write.call_args[0]
+
+    def test_mssql_upsert_updates_existing_rows(self):
+        sql, params = self._run({"id": "1", "name": "Alice", "age": "30"})
+        assert sql.startswith("MERGE INTO [users] AS t")
+        assert "ON t.[id]=s.[id]" in sql
+        assert "WHEN MATCHED THEN UPDATE SET t.[name]=s.[name], t.[age]=s.[age]" in sql
+        assert "WHEN NOT MATCHED THEN INSERT ([id], [name], [age])" in sql
+        assert "VALUES (s.[id], s.[name], s.[age])" in sql
+        assert "IF NOT EXISTS" not in sql
+        # One placeholder per column, values bound once, in column order.
+        assert sql.count("?") == 3
+        assert params == ("1", "Alice", "30")
+
+    def test_mssql_upsert_key_only_item_has_no_empty_update(self):
+        sql, params = self._run({"id": "1"})
+        assert "WHEN MATCHED" not in sql
+        assert "WHEN NOT MATCHED THEN INSERT ([id]) VALUES (s.[id])" in sql
+        assert params == ("1",)

@@ -218,9 +218,25 @@ class SyncEngine:
             )
             sql = f"INSERT INTO {quoted_table} ({col_names}) VALUES ({placeholders}) ON CONFLICT ({quoted[pk]}) DO UPDATE SET {updates}"
         elif db_type == "mssql":
-            placeholders = ", ".join(["?"] * len(cols))
-            sql = f"IF NOT EXISTS (SELECT 1 FROM {quoted_table} WHERE {quoted[cols[0]]}=?) INSERT INTO {quoted_table} ({col_names}) VALUES ({placeholders})"
-            vals = [vals[0]] + vals  # add pk val twice for EXISTS check
+            # MERGE (like the Oracle branch) so existing rows are updated,
+            # not silently dropped (issue #3). The first column is the key,
+            # matching the postgres/oracle branches.
+            pk = cols[0]
+            updates = ", ".join(
+                f"t.{quoted[c]}=s.{quoted[c]}" for c in cols if c != pk
+            )
+            s_cols = ", ".join(f"? AS {quoted[c]}" for c in cols)
+            matched = (
+                f"WHEN MATCHED THEN UPDATE SET {updates} " if updates else ""
+            )
+            sql = (
+                f"MERGE INTO {quoted_table} AS t "
+                f"USING (SELECT {s_cols}) AS s "
+                f"ON t.{quoted[pk]}=s.{quoted[pk]} "
+                f"{matched}"
+                f"WHEN NOT MATCHED THEN INSERT ({col_names}) "
+                f"VALUES ({', '.join('s.' + quoted[c] for c in cols)});"
+            )
         else:
             # Oracle MERGE
             pk = cols[0]
