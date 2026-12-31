@@ -384,3 +384,67 @@ class TestMssqlUpsert:
         assert "WHEN MATCHED" not in sql
         assert "WHEN NOT MATCHED THEN INSERT ([id]) VALUES (s.[id])" in sql
         assert params == ("1",)
+
+
+class TestUpsertValueTypes:
+    """Issue #4: upsert values must keep their type, NULL must stay NULL."""
+
+    def _params(self, item, db_type):
+        from intellihybrid.bridge.sync import SyncEngine
+
+        engine = object.__new__(SyncEngine)
+        engine.db = MagicMock()
+        engine.db.execute_write.return_value = 1
+        engine._upsert_to_onprem("users", item, db_type)
+        return engine.db.execute_write.call_args[0][1]
+
+    @pytest.mark.parametrize(
+        "db_type", ["mysql", "postgres", "mssql", "oracle"]
+    )
+    def test_scalar_types_are_not_stringified(self, db_type):
+        from datetime import date, datetime, timezone
+
+        joined = date(2026, 1, 2)
+        seen_at = datetime(2026, 1, 2, 3, 4, 5, tzinfo=timezone.utc)
+        params = self._params(
+            {
+                "id": 1,
+                "name": "Alice",
+                "age": 30,
+                "balance": Decimal("12.34"),
+                "score": 9.5,
+                "active": True,
+                "deleted_at": None,
+                "joined": joined,
+                "seen_at": seen_at,
+                "blob": b"\x00\x01",
+            },
+            db_type,
+        )
+        assert params[0] == 1 and isinstance(params[0], int)
+        assert params[1] == "Alice"
+        assert params[2] == 30 and isinstance(params[2], int)
+        assert params[3] == Decimal("12.34")
+        assert params[4] == 9.5 and isinstance(params[4], float)
+        assert params[5] is True
+        # The headline bug: NULL was written as the literal text "None".
+        assert params[6] is None
+        assert params[7] == joined
+        assert params[8] == seen_at
+        assert params[9] == b"\x00\x01"
+
+    def test_nested_values_become_json_not_python_repr(self):
+        import json
+
+        params = self._params(
+            {
+                "id": 1,
+                "profile": {"city": "Pune", "visits": Decimal("3")},
+                "tags": ["a", "b"],
+                "scores": {Decimal("2"), Decimal("10")},
+            },
+            "postgres",
+        )
+        assert json.loads(params[1]) == {"city": "Pune", "visits": 3}
+        assert json.loads(params[2]) == ["a", "b"]
+        assert json.loads(params[3]) == [2, 10]

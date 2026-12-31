@@ -4,11 +4,12 @@ Bidirectional sync: on-prem database ↔ AWS DynamoDB.
 Supports full sync, incremental (CDC-style), push-only, and pull-only modes.
 """
 
+import base64
 import hashlib
 import json
 import logging
 import time
-from datetime import datetime, timezone
+from datetime import date, datetime, time as dt_time, timezone
 from decimal import Decimal
 from typing import Any, Dict, Optional
 
@@ -30,6 +31,40 @@ def _serialize_for_dynamo(obj: Any) -> Any:
     if isinstance(obj, list):
         return [_serialize_for_dynamo(i) for i in obj]
     return obj
+
+
+def _json_default(obj: Any) -> Any:
+    """JSON-encode values DynamoDB returns that ``json`` cannot handle."""
+    if isinstance(obj, Decimal):
+        # Keep numbers numeric in the JSON document, not quoted strings.
+        return int(obj) if obj == obj.to_integral_value() else float(obj)
+    if isinstance(obj, (datetime, date, dt_time)):
+        return obj.isoformat()
+    if isinstance(obj, (set, frozenset)):
+        try:
+            return sorted(obj)
+        except TypeError:
+            return list(obj)
+    if isinstance(obj, (bytes, bytearray)):
+        return base64.b64encode(bytes(obj)).decode("ascii")
+    raise TypeError(f"Object of type {type(obj).__name__} is not JSON serializable")
+
+
+def _to_onprem_value(value: Any) -> Any:
+    """Convert one DynamoDB attribute value for binding to an on-prem column.
+
+    Values used to be passed through ``str()`` (issue #4), which wrote the
+    literal text ``"None"`` instead of SQL NULL and turned numbers, booleans
+    and dates into strings the database then had to re-parse (or reject).
+    Scalar values now keep their native Python type -- ``None`` for NULL,
+    ``Decimal`` for DynamoDB numbers, ``bool``, ``datetime``/``date``,
+    ``bytes`` -- and the database driver binds each to its proper column
+    type. Nested maps/lists/sets have no scalar column type, so they are
+    stored as a JSON document instead of a Python ``repr``.
+    """
+    if isinstance(value, (dict, list, tuple, set, frozenset)):
+        return json.dumps(value, sort_keys=True, default=_json_default)
+    return value
 
 
 def _quote_identifier(identifier: Any, db_type: str) -> str:
@@ -199,7 +234,7 @@ class SyncEngine:
         cols = list(item.keys())
         if not cols:
             raise ValueError("Cannot upsert an item with no attributes")
-        vals = [str(item[c]) for c in cols]
+        vals = [_to_onprem_value(item[c]) for c in cols]
         quoted_table = _quote_identifier(table, db_type)
         quoted = {c: _quote_identifier(c, db_type) for c in cols}
         col_names = ", ".join(quoted[c] for c in cols)
